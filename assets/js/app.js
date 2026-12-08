@@ -4,110 +4,8 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'bar-do-tibs:pedidos:v1';
-  const STORAGE_KEY_LEGADO = 'bar-da-casa:pedidos:v1';
   const STORAGE_KEY_ESTOQUE = 'bar-do-tibs:estoque:v1';
   const STORAGE_KEY_PREPARO = 'bar-do-tibs:preparativos:v1';
-  const STORAGE_KEY_PROVADOS = 'bar-do-tibs:provados:v1';
-
-  // Contagem e avaliações só aparecem com o Supabase configurado
-  // (config.js): sem ele cada aparelho teria o seu próprio placar.
-  const MOSTRAR_CONTAGEM = Remoto.ativo;
-
-  // Quanto tempo depois do pedido o site pergunta o que a pessoa achou
-  const AVALIAR_DEPOIS_MS = 3 * 60 * 1000;
-
-  /* ---------------------------------------------------------
-     Persistência (localStorage)
-     Formato: { "<drink-id>": <quantidade>, ... }
-     --------------------------------------------------------- */
-  const Store = {
-    read() {
-      try {
-        let raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          // migra pedidos gravados sob o nome antigo do bar
-          const antigo = localStorage.getItem(STORAGE_KEY_LEGADO);
-          if (antigo) {
-            localStorage.setItem(STORAGE_KEY, antigo);
-            localStorage.removeItem(STORAGE_KEY_LEGADO);
-            raw = antigo;
-          }
-        }
-        if (!raw) return {};
-        const data = JSON.parse(raw);
-        if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
-        // Mantém apenas ids que ainda existem no cardápio e números válidos
-        const clean = {};
-        Object.keys(data).forEach((id) => {
-          const qty = Number(data[id]);
-          if (DRINKS.some((d) => d.id === id) && Number.isFinite(qty) && qty > 0) {
-            clean[id] = Math.floor(qty);
-          }
-        });
-        return clean;
-      } catch (err) {
-        console.warn('Não foi possível ler os pedidos salvos:', err);
-        return {};
-      }
-    },
-    write(data) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        return true;
-      } catch (err) {
-        console.warn('Não foi possível salvar os pedidos:', err);
-        return false;
-      }
-    },
-    add(id) {
-      const data = Store.read();
-      data[id] = (data[id] || 0) + 1;
-      Store.write(data);
-      return data[id];
-    },
-    clear() {
-      try { localStorage.removeItem(STORAGE_KEY); } catch (err) { /* ignorado */ }
-    }
-  };
-
-  /* ---------------------------------------------------------
-     Contagem exibida: com Supabase, a absoluta de todos os
-     aparelhos (desde sempre); sem ele, a deste navegador.
-     --------------------------------------------------------- */
-  let remoto = {}; // { "<drink-id>": { pedidos, avaliacoes, media } }
-
-  function lerContagem() {
-    if (!Remoto.ativo) return Store.read();
-    const counts = {};
-    DRINKS.forEach((d) => {
-      if (remoto[d.id] && remoto[d.id].pedidos > 0) counts[d.id] = remoto[d.id].pedidos;
-    });
-    return counts;
-  }
-
-  // { media, avaliacoes } ou null se o drink ainda não foi avaliado
-  const notaDe = (id) => (remoto[id] && remoto[id].avaliacoes > 0 ? remoto[id] : null);
-  const fmtNota = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-  async function atualizarRemoto() {
-    if (!Remoto.ativo) return;
-    try {
-      remoto = await Remoto.ranking();
-    } catch (err) {
-      console.warn('Não foi possível ler o ranking do Supabase:', err);
-      return;
-    }
-    // Atualiza os cards no lugar, sem desvirar o que alguém está lendo
-    const counts = lerContagem();
-    DRINKS.forEach((d) => {
-      updateCardBadge(d.id, counts[d.id] || 0);
-      updateCardNota(d.id);
-    });
-    updateNavBadge();
-    if (state.view === 'ranking') renderRanking();
-    if (state.view === 'copos') renderGlasses();
-  }
 
   /* ---------------------------------------------------------
      Estado da interface
@@ -115,11 +13,8 @@
   const state = {
     view: 'cardapio',
     glassFilter: 'todos',
-    search: '',
-    pendingDrink: null
+    search: ''
   };
-
-  let charts = { ranking: null, glass: null, rating: null };
 
   /* ---------------------------------------------------------
      Helpers
@@ -179,8 +74,6 @@
     <path d="M21 3v5h-5"/></svg>`;
   const ICON_RECIPE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`;
-  const ICON_STAR = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-    stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>`;
   const ICON_BACK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>`;
 
@@ -189,7 +82,7 @@
      --------------------------------------------------------- */
   function showView(name) {
     state.view = name;
-    ['cardapio', 'ranking', 'copos', 'estoque', 'preparo'].forEach((v) => {
+    ['cardapio', 'copos', 'estoque', 'preparo'].forEach((v) => {
       const el = document.getElementById('view-' + v);
       if (el) el.hidden = v !== name;
     });
@@ -197,7 +90,6 @@
       link.classList.toggle('active', link.dataset.viewLink === name);
     });
 
-    if (name === 'ranking') { renderRanking(); atualizarRemoto(); }
     if (name === 'copos') renderGlasses();
     if (name === 'estoque') renderEstoque();
     if (name === 'preparo') renderPreparo();
@@ -250,22 +142,8 @@
       <div class="recipe-tip"><strong>Dica:</strong> ${escapeHtml(drink.dica)}</div>`;
   }
 
-  function notaHtml(drinkId) {
-    const n = notaDe(drinkId);
-    if (!n) return '';
-    return `<span aria-hidden="true">★</span> ${fmtNota(n.media)}
-      <small>(${n.avaliacoes})</small><span class="visually-hidden"> de 5, ${n.avaliacoes}
-      ${n.avaliacoes === 1 ? 'avaliação' : 'avaliações'}</span>`;
-  }
-
-  function updateCardNota(drinkId) {
-    const alvo = $(`.flip-card[data-drink="${drinkId}"] [data-nota]`);
-    if (alvo) alvo.innerHTML = notaHtml(drinkId);
-  }
-
-  function buildCard(drink, counts) {
+  function buildCard(drink) {
     const glass = GLASSES[drink.copo];
-    const qty = counts[drink.id] || 0;
     const [light, accent] = drink.cor;
     const gaveta = usaGaveta();
 
@@ -282,7 +160,6 @@
 
           <div class="flip-face flip-front">
             <div class="card-media${drink.imagem ? '' : ' tem-arte'}">
-              ${MOSTRAR_CONTAGEM && qty > 0 ? `<span class="order-count-badge" data-qty-badge>${qty} pedido${qty > 1 ? 's' : ''}</span>` : ''}
               <span class="glass-chip" title="Servido na ${escapeHtml(glass.nome)} de ${escapeHtml(glass.volume)}">
                 ${GLASS_ICONS[drink.copo]}${escapeHtml(glass.curto)}
               </span>
@@ -295,7 +172,6 @@
             </div>
             <div class="card-front-foot">
               ${strengthDots(drink.forca)}
-              <span class="card-nota" data-nota>${notaHtml(drink.id)}</span>
               <span class="flip-hint">${gaveta ? ICON_RECIPE : ICON_FLIP} Ver receita</span>
             </div>
           </div>
@@ -309,9 +185,6 @@
             <div class="back-foot">
               <button type="button" class="btn btn-back" data-action="voltar"
                       aria-label="Voltar para a frente do card">${ICON_BACK}</button>
-              ${Remoto.ativo ? `<button type="button" class="btn btn-back" data-action="avaliar"
-                      aria-label="Avaliar ${escapeHtml(drink.nome)}">${ICON_STAR}</button>` : ''}
-              <button type="button" class="btn btn-gold" data-action="pedir">Quero esse</button>
             </div>
           </div>`}
 
@@ -323,11 +196,9 @@
   function renderGrid() {
     const grid = $('#drinkGrid');
     const list = getFilteredDrinks();
-    const counts = lerContagem();
-
     grid.innerHTML = '';
     const frag = document.createDocumentFragment();
-    list.forEach((drink) => frag.appendChild(buildCard(drink, counts)));
+    list.forEach((drink) => frag.appendChild(buildCard(drink)));
     grid.appendChild(frag);
 
     $('#emptyState').hidden = list.length > 0;
@@ -371,8 +242,6 @@
       if (actionBtn) {
         ev.stopPropagation();
         if (actionBtn.dataset.action === 'voltar') flipCard(card, false);
-        if (actionBtn.dataset.action === 'pedir') openConfirm(card.dataset.drink);
-        if (actionBtn.dataset.action === 'avaliar') openRating(card.dataset.drink);
         return;
       }
 
@@ -425,96 +294,6 @@
     recipeSheet.show();
   }
 
-  function rateFromSheet() {
-    const drinkId = $('#recipeSheet').dataset.drink;
-    $('#recipeSheet').addEventListener('hidden.bs.modal', () => openRating(drinkId), { once: true });
-    recipeSheet.hide();
-  }
-
-  function orderFromSheet() {
-    const drinkId = $('#recipeSheet').dataset.drink;
-    // Bootstrap não abre um modal enquanto outro ainda está fechando
-    $('#recipeSheet').addEventListener('hidden.bs.modal', () => openConfirm(drinkId), { once: true });
-    recipeSheet.hide();
-  }
-
-  /* ---------------------------------------------------------
-     Modal de confirmação
-     --------------------------------------------------------- */
-  let confirmModal = null;
-
-  function openConfirm(drinkId) {
-    const drink = DRINKS.find((d) => d.id === drinkId);
-    if (!drink) return;
-
-    state.pendingDrink = drink;
-    const glass = GLASSES[drink.copo];
-
-    const hero = $('#modalGlassIcon');
-    hero.dataset.drink = drink.id;
-    hero.classList.toggle('tem-arte', !drink.imagem);
-    hero.innerHTML = drinkMedia(drink, 'modal-' + drink.id);
-    hero.style.setProperty('--card-glow', hexToRgba(drink.cor[0], .3));
-    $('#confirmModalLabel').textContent = drink.nome;
-    $('#modalDesc').textContent =
-      `${drink.subtitulo}. Servido ${glass.artigo} ${glass.nome.toLowerCase()} de ${glass.volume}.`;
-    $('#modalMeta').innerHTML = [`teor ${FORCA_LABEL[drink.forca].toLowerCase()}`]
-      .concat(drink.tags)
-      .map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('');
-
-    confirmModal.show();
-  }
-
-  function confirmOrder() {
-    const drink = state.pendingDrink;
-    if (!drink) return;
-
-    Store.add(drink.id);
-    if (Remoto.ativo) {
-      Remoto.pedir(drink.id);
-      const r = remoto[drink.id] || (remoto[drink.id] = { pedidos: 0, avaliacoes: 0, media: null });
-      r.pedidos += 1; // otimista: o próximo ranking lido do Supabase corrige
-      Provados.add(drink.id);
-    }
-    const novaQtd = lerContagem()[drink.id] || 0;
-    confirmModal.hide();
-
-    updateCardBadge(drink.id, novaQtd);
-    updateNavBadge();
-    showToast(MOSTRAR_CONTAGEM
-      ? `<strong>${escapeHtml(drink.nome)}</strong> anotado! Já são ${novaQtd} pedido${novaQtd > 1 ? 's' : ''} desse drink.`
-      : `<strong>${escapeHtml(drink.nome)}</strong> anotado! O bartender já vai preparar.`);
-
-    // Devolve o card para a frente para deixar o cardápio limpo
-    const card = $(`.flip-card[data-drink="${drink.id}"]`);
-    if (card) setTimeout(() => flipCard(card, false), 250);
-
-    state.pendingDrink = null;
-  }
-
-  function updateCardBadge(drinkId, qty) {
-    if (!MOSTRAR_CONTAGEM) return;
-    const card = $(`.flip-card[data-drink="${drinkId}"]`);
-    if (!card) return;
-    let badge = card.querySelector('[data-qty-badge]');
-    if (!qty) { if (badge) badge.remove(); return; }
-    if (!badge) {
-      badge = document.createElement('span');
-      badge.className = 'order-count-badge';
-      badge.setAttribute('data-qty-badge', '');
-      card.querySelector('.card-media').appendChild(badge);
-    }
-    badge.textContent = `${qty} pedido${qty > 1 ? 's' : ''}`;
-  }
-
-  function updateNavBadge() {
-    if (!MOSTRAR_CONTAGEM) return;
-    const total = Object.values(lerContagem()).reduce((a, b) => a + b, 0);
-    const badge = $('#navTotalBadge');
-    badge.textContent = total;
-    badge.hidden = total === 0;
-  }
-
   /* ---------------------------------------------------------
      Toast
      --------------------------------------------------------- */
@@ -525,408 +304,11 @@
   }
 
   /* ---------------------------------------------------------
-     Avaliações (anônimas, uma por aparelho por drink — a última vale)
-     Provados: { "<drink-id>": timestamp do pedido } dos drinks pedidos
-     neste aparelho e ainda não avaliados; alimenta o convite no cardápio.
-     --------------------------------------------------------- */
-  const Provados = {
-    read() {
-      try {
-        const data = JSON.parse(localStorage.getItem(STORAGE_KEY_PROVADOS) || '{}');
-        return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
-      } catch (err) {
-        return {};
-      }
-    },
-    write(data) {
-      try { localStorage.setItem(STORAGE_KEY_PROVADOS, JSON.stringify(data)); } catch (err) { /* ignorado */ }
-    },
-    add(id) {
-      const data = Provados.read();
-      if (!data[id]) data[id] = Date.now();
-      Provados.write(data);
-    },
-    remove(id) {
-      const data = Provados.read();
-      delete data[id];
-      Provados.write(data);
-    }
-  };
-
-  let rateModal = null;
-  const ROTULO_NOTA = ['', 'Não curti', 'Mais ou menos', 'Bom', 'Muito bom', 'Perfeito!'];
-
-  function openRating(drinkId) {
-    const drink = DRINKS.find((d) => d.id === drinkId);
-    if (!drink || !Remoto.ativo) return;
-    const modal = $('#rateModal');
-    modal.dataset.drink = drink.id;
-    $('#rateModalLabel').textContent = drink.nome;
-    $('#rateComentario').value = '';
-    setNota(0);
-    rateModal.show();
-  }
-
-  function setNota(n) {
-    $('#rateModal').dataset.nota = n;
-    $$('#rateStars [data-nota-valor]').forEach((btn) => {
-      const v = Number(btn.dataset.notaValor);
-      btn.classList.toggle('is-on', v <= n);
-      btn.setAttribute('aria-checked', String(v === n));
-    });
-    $('#rateNotaTexto').textContent = n ? ROTULO_NOTA[n] : 'Toque nas estrelas';
-    $('#rateEnviar').disabled = !n;
-  }
-
-  async function enviarAvaliacao() {
-    const modal = $('#rateModal');
-    const drink = DRINKS.find((d) => d.id === modal.dataset.drink);
-    const nota = Number(modal.dataset.nota);
-    if (!drink || !nota) return;
-    const btn = $('#rateEnviar');
-    btn.disabled = true;
-    await Remoto.avaliar(drink.id, nota, $('#rateComentario').value);
-    btn.disabled = false;
-    Provados.remove(drink.id);
-    renderConvite();
-    rateModal.hide();
-    showToast(`Valeu! Sua nota para o <strong>${escapeHtml(drink.nome)}</strong> foi registrada.`);
-    atualizarRemoto();
-  }
-
-  // Convite "Já provou o X?" para o pedido mais antigo ainda sem nota
-  function renderConvite() {
-    const box = $('#conviteAvaliar');
-    if (!Remoto.ativo) { box.hidden = true; return; }
-    const provados = Provados.read();
-    const agora = Date.now();
-    const id = Object.keys(provados)
-      .filter((k) => agora - provados[k] >= AVALIAR_DEPOIS_MS && DRINKS.some((d) => d.id === k))
-      .sort((a, b) => provados[a] - provados[b])[0];
-    box.hidden = !id;
-    if (!id) return;
-    box.dataset.drink = id;
-    $('#conviteNome').textContent = DRINKS.find((d) => d.id === id).nome;
-  }
-
-  function bindAvaliacoes() {
-    $('#rateStars').addEventListener('click', (ev) => {
-      const btn = ev.target.closest('[data-nota-valor]');
-      if (btn) setNota(Number(btn.dataset.notaValor));
-    });
-    $('#rateStars').addEventListener('keydown', (ev) => {
-      const atual = Number($('#rateModal').dataset.nota) || 0;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { ev.preventDefault(); setNota(Math.min(5, atual + 1)); }
-      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { ev.preventDefault(); setNota(Math.max(1, atual - 1)); }
-    });
-    $('#rateEnviar').addEventListener('click', enviarAvaliacao);
-    $('#sheetRateBtn').addEventListener('click', rateFromSheet);
-    $('#conviteSim').addEventListener('click', () => openRating($('#conviteAvaliar').dataset.drink));
-    $('#conviteNao').addEventListener('click', () => {
-      Provados.remove($('#conviteAvaliar').dataset.drink);
-      renderConvite();
-    });
-    renderConvite();
-    setInterval(renderConvite, 30000);
-  }
-
-  /* ---------------------------------------------------------
-     Ranking
-     --------------------------------------------------------- */
-  function getRanking() {
-    const counts = lerContagem();
-    return Object.keys(counts)
-      .map((id) => {
-        const drink = DRINKS.find((d) => d.id === id);
-        return drink ? { drink, qty: counts[id] } : null;
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.qty - a.qty || a.drink.nome.localeCompare(b.drink.nome, 'pt-BR'));
-  }
-
-  function renderRanking() {
-    const ranking = getRanking();
-    const total = ranking.reduce((sum, r) => sum + r.qty, 0);
-
-    $('#rankingEmpty').hidden = total > 0;
-    $('#rankingContent').hidden = total === 0;
-    $('#statsRow').hidden = total === 0;
-
-    if (total === 0) {
-      destroyCharts();
-      return;
-    }
-
-    // Estatísticas
-    $('#statTotal').textContent = total;
-    $('#statVariedade').textContent = ranking.length;
-    $('#statCampeao').textContent = ranking[0].drink.nome;
-
-    const porCopo = {};
-    ranking.forEach((r) => {
-      porCopo[r.drink.copo] = (porCopo[r.drink.copo] || 0) + r.qty;
-    });
-
-    const avaliados = drinksAvaliados();
-    $('#statNota').textContent = avaliados.length
-      ? `${avaliados[0].drink.nome} · ★ ${fmtNota(avaliados[0].media)}` : '—';
-
-    renderRankList(ranking, total);
-    renderRankingChart(ranking);
-    renderGlassChart(porCopo);
-    renderAvaliacoes(avaliados);
-  }
-
-  // Drinks com nota, do melhor para o pior (empate: mais avaliações)
-  function drinksAvaliados() {
-    return DRINKS
-      .map((drink) => Object.assign({ drink }, notaDe(drink.id)))
-      .filter((r) => r.avaliacoes > 0)
-      .sort((a, b) => b.media - a.media || b.avaliacoes - a.avaliacoes);
-  }
-
-  function renderAvaliacoes(avaliados) {
-    $('#avaliacoesPanel').hidden = avaliados.length === 0;
-    if (!avaliados.length) {
-      if (charts.rating) { charts.rating.destroy(); charts.rating = null; }
-      return;
-    }
-    renderRatingChart(avaliados);
-    renderComentarios();
-  }
-
-  async function renderComentarios() {
-    let lista = [];
-    try { lista = await Remoto.comentarios(); } catch (err) { /* segue sem comentários */ }
-    const box = $('#comentariosList');
-    const validos = lista.filter((c) => DRINKS.some((d) => d.id === c.drink_id));
-    $('#comentariosBox').hidden = validos.length === 0;
-    box.innerHTML = validos.map((c) => {
-      const drink = DRINKS.find((d) => d.id === c.drink_id);
-      return `
-        <li class="comentario" style="--card-accent:${drink.cor[1]}">
-          <p class="comentario-texto">“${escapeHtml(c.comentario)}”</p>
-          <span class="comentario-meta">${'★'.repeat(c.nota)}${'☆'.repeat(5 - c.nota)}
-            · ${escapeHtml(drink.nome)}</span>
-        </li>`;
-    }).join('');
-  }
-
-  function renderRankList(ranking, total) {
-    $('#rankList').innerHTML = ranking.map((r, i) => {
-      const pct = Math.round((r.qty / total) * 100);
-      return `
-        <li class="rank-item">
-          <span class="rank-pos">${i + 1}</span>
-          <div class="rank-info">
-            <p class="rank-name">${escapeHtml(r.drink.nome)}</p>
-            <span class="rank-glass">${escapeHtml(GLASSES[r.drink.copo].nome)} · ${pct}% dos pedidos${notaDe(r.drink.id)
-              ? ` · ★ ${fmtNota(notaDe(r.drink.id).media)}` : ''}</span>
-          </div>
-          <span class="rank-qty">${r.qty}<small>${r.qty === 1 ? 'pedido' : 'pedidos'}</small></span>
-        </li>`;
-    }).join('');
-  }
-
-  function chartDefaults() {
-    Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
-    Chart.defaults.font.size = 12;
-    Chart.defaults.color = '#6b6058';
-  }
-
-  function renderRankingChart(ranking) {
-    chartDefaults();
-    const canvas = $('#rankingChart');
-    if (charts.ranking) charts.ranking.destroy();
-
-    // Altura proporcional ao número de barras, com mínimo confortável
-    canvas.parentElement.style.height = Math.max(280, ranking.length * 42 + 60) + 'px';
-
-    charts.ranking = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: ranking.map((r) => r.drink.nome),
-        datasets: [{
-          label: 'Pedidos',
-          data: ranking.map((r) => r.qty),
-          backgroundColor: ranking.map((r) => hexToRgba(r.drink.cor[1], .85)),
-          borderColor: ranking.map((r) => r.drink.cor[1]),
-          borderWidth: 1,
-          borderRadius: 6,
-          borderSkipped: false,
-          barThickness: 22,
-          maxBarThickness: 26
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: { duration: 600 },
-        layout: { padding: { right: 14 } },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#ffffff',
-            borderColor: 'rgba(43,36,32,.16)',
-            borderWidth: 1,
-            titleColor: '#2b2420',
-            bodyColor: '#b4621d',
-            padding: 11,
-            displayColors: false,
-            callbacks: {
-              label: (ctx) => {
-                const q = ctx.parsed.x;
-                const glass = GLASSES[ranking[ctx.dataIndex].drink.copo].nome;
-                return [`${q} ${q === 1 ? 'pedido' : 'pedidos'}`, glass];
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            beginAtZero: true,
-            ticks: { precision: 0, stepSize: 1, color: '#8a7d70' },
-            grid: { color: 'rgba(43,36,32,.08)' },
-            border: { display: false }
-          },
-          y: {
-            ticks: { color: '#2b2420', font: { size: 12.5 } },
-            grid: { display: false },
-            border: { display: false }
-          }
-        }
-      }
-    });
-  }
-
-  function renderGlassChart(porCopo) {
-    chartDefaults();
-    const canvas = $('#glassChart');
-    if (charts.glass) charts.glass.destroy();
-
-    const ids = Object.keys(porCopo).sort((a, b) => porCopo[b] - porCopo[a]);
-    const palette = ['#e29140', '#5aa7d6', '#8bbb3f', '#d9604a', '#a97bc4'];
-
-    charts.glass = new Chart(canvas, {
-      type: 'doughnut',
-      data: {
-        labels: ids.map((id) => `${GLASSES[id].nome} (${GLASSES[id].volume})`),
-        datasets: [{
-          data: ids.map((id) => porCopo[id]),
-          backgroundColor: ids.map((_, i) => hexToRgba(palette[i % palette.length], .88)),
-          borderColor: '#ffffff',
-          borderWidth: 3,
-          hoverOffset: 8
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '58%',
-        plugins: {
-          legend: {
-            position: 'right',
-            labels: { boxWidth: 12, boxHeight: 12, padding: 14, usePointStyle: true, pointStyle: 'circle' }
-          },
-          tooltip: {
-            backgroundColor: '#ffffff',
-            borderColor: 'rgba(43,36,32,.16)',
-            borderWidth: 1,
-            titleColor: '#2b2420',
-            bodyColor: '#6b6058',
-            padding: 11,
-            callbacks: {
-              label: (ctx) => {
-                const q = ctx.parsed;
-                return ` ${q} ${q === 1 ? 'drink' : 'drinks'}`;
-              }
-            }
-          }
-        }
-      }
-    });
-  }
-
-  function renderRatingChart(avaliados) {
-    chartDefaults();
-    const canvas = $('#ratingChart');
-    if (charts.rating) charts.rating.destroy();
-    canvas.parentElement.style.height = Math.max(200, avaliados.length * 42 + 60) + 'px';
-
-    charts.rating = new Chart(canvas, {
-      type: 'bar',
-      data: {
-        labels: avaliados.map((r) => r.drink.nome),
-        datasets: [{
-          label: 'Nota média',
-          data: avaliados.map((r) => r.media),
-          backgroundColor: avaliados.map((r) => hexToRgba(r.drink.cor[1], .85)),
-          borderColor: avaliados.map((r) => r.drink.cor[1]),
-          borderWidth: 1,
-          borderRadius: 6,
-          borderSkipped: false,
-          barThickness: 22,
-          maxBarThickness: 26
-        }]
-      },
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: { duration: 600 },
-        layout: { padding: { right: 14 } },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: '#ffffff',
-            borderColor: 'rgba(43,36,32,.16)',
-            borderWidth: 1,
-            titleColor: '#2b2420',
-            bodyColor: '#b4621d',
-            padding: 11,
-            displayColors: false,
-            callbacks: {
-              label: (ctx) => {
-                const r = avaliados[ctx.dataIndex];
-                return [`★ ${fmtNota(r.media)} de 5`,
-                  `${r.avaliacoes} ${r.avaliacoes === 1 ? 'avaliação' : 'avaliações'}`];
-              }
-            }
-          }
-        },
-        scales: {
-          x: {
-            min: 0,
-            max: 5,
-            ticks: { stepSize: 1, color: '#8a7d70' },
-            grid: { color: 'rgba(43,36,32,.08)' },
-            border: { display: false }
-          },
-          y: {
-            ticks: { color: '#2b2420', font: { size: 12.5 } },
-            grid: { display: false },
-            border: { display: false }
-          }
-        }
-      }
-    });
-  }
-
-  function destroyCharts() {
-    Object.keys(charts).forEach((k) => {
-      if (charts[k]) { charts[k].destroy(); charts[k] = null; }
-    });
-  }
-
-  /* ---------------------------------------------------------
      View "Meus copos"
      --------------------------------------------------------- */
   function renderGlasses() {
-    const counts = lerContagem();
     $('#glassGrid').innerHTML = Object.values(GLASSES).map((glass) => {
       const drinks = DRINKS.filter((d) => d.copo === glass.id);
-      const pedidos = drinks.reduce((sum, d) => sum + (counts[d.id] || 0), 0);
       return `
         <div class="col-12 col-md-6 col-lg-4">
           <div class="glass-card">
@@ -936,7 +318,6 @@
             <p class="glass-desc">${escapeHtml(glass.descricao)}</p>
             <p class="glass-count">
               <strong>${drinks.length}</strong> ${drinks.length === 1 ? 'drink' : 'drinks'} no cardápio
-              ${MOSTRAR_CONTAGEM ? `· <strong>${pedidos}</strong> ${pedidos === 1 ? 'pedido' : 'pedidos'}` : ''}
             </p>
           </div>
         </div>`;
@@ -1364,85 +745,20 @@
   }
 
   /* ---------------------------------------------------------
-     Ferramentas: exportar / importar / zerar
-     --------------------------------------------------------- */
-  function exportData() {
-    const payload = {
-      app: 'bar-do-tibs',
-      versao: 1,
-      exportadoEm: new Date().toISOString(),
-      pedidos: Store.read()
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pedidos-bar-do-tibs-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }
-
-  function importData(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(reader.result);
-        const pedidos = parsed && parsed.pedidos ? parsed.pedidos : parsed;
-        if (!pedidos || typeof pedidos !== 'object') throw new Error('formato inválido');
-
-        // Soma ao que já existe, em vez de sobrescrever
-        const atual = Store.read();
-        let importados = 0;
-        Object.keys(pedidos).forEach((id) => {
-          const qty = Math.floor(Number(pedidos[id]));
-          if (DRINKS.some((d) => d.id === id) && Number.isFinite(qty) && qty > 0) {
-            atual[id] = (atual[id] || 0) + qty;
-            importados += qty;
-          }
-        });
-        Store.write(atual);
-        renderGrid();
-        renderRanking();
-        updateNavBadge();
-        showToast(`<strong>${importados}</strong> ${importados === 1 ? 'pedido somado' : 'pedidos somados'} ao placar.`);
-      } catch (err) {
-        showToast('Não consegui ler esse arquivo. Ele veio da opção “Exportar dados”?');
-      }
-    };
-    reader.readAsText(file);
-  }
-
-  function resetData() {
-    if (!window.confirm('Isso apaga toda a contagem de pedidos deste navegador. Confirma?')) return;
-    Store.clear();
-    destroyCharts();
-    renderGrid();
-    renderRanking();
-    updateNavBadge();
-    showToast('Contagem zerada. Pronto para a próxima festa!');
-  }
-
-  /* ---------------------------------------------------------
      Inicialização
      --------------------------------------------------------- */
   function init() {
-    confirmModal = new bootstrap.Modal($('#confirmModal'));
     recipeSheet = new bootstrap.Modal($('#recipeSheet'));
-    rateModal = new bootstrap.Modal($('#rateModal'));
     toast = new bootstrap.Toast($('#orderToast'), { delay: 3800 });
 
     renderGlassFilters();
     renderGrid();
     bindGridEvents();
     bindFallbackDeImagem($('#drinkGrid'));
-    bindFallbackDeImagem($('#modalGlassIcon'));
     bindFallbackDeImagem($('#sheetHero'));
     // iOS < 14 só conhece a API antiga
     if (touchQuery.addEventListener) touchQuery.addEventListener('change', renderGrid);
     else touchQuery.addListener(renderGrid);
-    updateNavBadge();
 
     // Navegação
     document.addEventListener('click', (ev) => {
@@ -1480,44 +796,9 @@
       renderGrid();
     });
 
-    // Modal
-    $('#confirmOrderBtn').addEventListener('click', confirmOrder);
-    $('#sheetOrderBtn').addEventListener('click', orderFromSheet);
-    $('#confirmModal').addEventListener('hidden.bs.modal', () => { state.pendingDrink = null; });
-
-    // Ferramentas
-    $('#exportBtn').addEventListener('click', exportData);
-    $('#importBtn').addEventListener('click', () => $('#importFile').click());
-    $('#importFile').addEventListener('change', (ev) => {
-      if (ev.target.files && ev.target.files[0]) importData(ev.target.files[0]);
-      ev.target.value = '';
-    });
-    $('#resetBtn').addEventListener('click', resetData);
-
     bindEstoque();
     bindPreparo();
 
-    // Supabase: placar compartilhado e avaliações
-    if (Remoto.ativo) {
-      $('#navRanking').hidden = false;
-      $('#sheetRateBtn').hidden = false;
-      $('#rankingTools').hidden = true; // exportar/importar/zerar é só do placar local
-      $('#rankingSub').textContent = 'Contagem de todos os pedidos, de todos os aparelhos, desde o primeiro.';
-      Remoto.sincronizar();
-      atualizarRemoto();
-      // Enquanto o ranking está aberto, acompanha os pedidos da galera
-      setInterval(() => { if (state.view === 'ranking' && !document.hidden) atualizarRemoto(); }, 30000);
-    }
-    bindAvaliacoes();
-
-    // Mantém o placar sincronizado entre abas abertas no mesmo dispositivo
-    window.addEventListener('storage', (ev) => {
-      if (ev.key !== STORAGE_KEY) return;
-      renderGrid();
-      updateNavBadge();
-      if (state.view === 'ranking') renderRanking();
-      if (state.view === 'copos') renderGlasses();
-    });
     window.addEventListener('storage', (ev) => {
       if (ev.key === STORAGE_KEY_ESTOQUE && state.view === 'estoque') renderEstoque();
       if (ev.key === STORAGE_KEY_PREPARO && state.view === 'preparo') renderPreparo();

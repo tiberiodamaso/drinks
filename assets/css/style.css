@@ -19,7 +19,6 @@
   --brand-deep:   #8c4a12;
   --brand-tint:   rgba(226, 145, 64, .14);
   --mint:         #128577;
-  --danger:       #c0442b;
 
   --shadow-sm: 0 1px 2px rgba(43, 36, 32, .05), 0 4px 12px rgba(43, 36, 32, .06);
   --shadow-md: 0 2px 4px rgba(43, 36, 32, .05), 0 14px 32px rgba(43, 36, 32, .09);
@@ -99,21 +98,6 @@ h1, h2, h3 {
 }
 .bar-nav .nav-link:hover { color: var(--ink); background: rgba(43, 36, 32, .04); }
 .bar-nav .nav-link.active { color: var(--brand-deep); background: var(--brand-tint); }
-
-.badge-count {
-  display: inline-block;
-  min-width: 1.35rem;
-  padding: .1rem .38rem;
-  margin-left: .35rem;
-  border-radius: 999px;
-  background: var(--brand);
-  color: #fff;
-  font-size: .68rem;
-  font-weight: 700;
-  line-height: 1.2rem;
-  text-align: center;
-  letter-spacing: 0;
-}
 
 .navbar-toggler { border-color: var(--line-2); padding: .35rem .55rem; }
 .navbar-toggler:focus { box-shadow: 0 0 0 .2rem var(--brand-tint); }
@@ -323,15 +307,8 @@ h1, h2, h3 {
 /* Os selos da frente somem quando o card vira: além de poluírem a leitura
    da receita, elementos posicionados com z-index vazam através da face
    traseira em vários navegadores móveis. */
-.glass-chip,
-.order-count-badge { transition: opacity .2s ease; }
-.flip-card.is-flipped .glass-chip,
-.flip-card.is-flipped .order-count-badge {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.order-count-badge {
+.glass-chip { transition: opacity .2s ease; }
+.flip-card.is-flipped .glass-chip {
   position: absolute;
   top: .7rem; left: .7rem;
   background: linear-gradient(180deg, var(--brand-bright), var(--brand));
@@ -522,51 +499,17 @@ ol.recipe-list li::before {
 .btn-outline-soft { background: var(--surface); border: 1px solid var(--line-2); color: var(--ink-soft); }
 .btn-outline-soft:hover { border-color: var(--brand-bright); color: var(--ink); background: var(--surface-2); }
 
-.btn-outline-danger { background: var(--surface); border-color: rgba(192, 68, 43, .45); color: var(--danger); }
-.btn-outline-danger:hover { background: rgba(192, 68, 43, .1); border-color: var(--danger); color: #93321f; }
-
-.btn-ghost { background: transparent; border: 1px solid var(--line-2); color: var(--ink-soft); }
-.btn-ghost:hover { color: var(--ink); border-color: var(--line-2); background: var(--surface-2); }
-
 .btn-back { border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-soft); padding: .6rem .85rem; }
 .btn-back:hover { color: var(--ink); border-color: var(--brand-bright); }
 .btn-back svg { width: 14px; height: 14px; }
 
 /* ---------------- Estados vazios ---------------- */
-.empty-state, .ranking-empty { text-align: center; padding: 3.5rem 1rem; color: var(--ink-soft); }
+.empty-state { text-align: center; padding: 3.5rem 1rem; color: var(--ink-soft); }
 .empty-emoji { font-size: 2.6rem; display: block; margin-bottom: 1rem; }
-.empty-state h3, .ranking-empty h3 { font-size: 1.7rem; color: var(--ink); margin-bottom: .5rem; }
-.empty-state p, .ranking-empty p { font-size: .93rem; margin-bottom: 1.4rem; }
+.empty-state h3 { font-size: 1.7rem; color: var(--ink); margin-bottom: .5rem; }
+.empty-state p { font-size: .93rem; margin-bottom: 1.4rem; }
 
-/* ---------------- Ranking ---------------- */
-.stat-card {
-  height: 100%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 1.15rem 1.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: .3rem;
-  box-shadow: var(--shadow-sm);
-}
-.stat-value {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 2.5rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--brand);
-  font-variant-numeric: tabular-nums;
-}
-.stat-value-sm { font-size: 1.3rem; line-height: 1.2; color: var(--ink); }
-.stat-label {
-  font-size: .69rem;
-  font-weight: 600;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
-
+/* ---------------- Painéis ---------------- */
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -593,41 +536,7 @@ ol.recipe-list li::before {
   color: var(--ink-dim);
 }
 
-.chart-wrap { position: relative; height: 420px; }
-.chart-wrap-sm { height: 280px; }
-
 .rank-list { list-style: none; padding: 0; margin: 0; }
-.rank-item { display: flex; align-items: center; gap: .85rem; padding: .68rem 0; border-bottom: 1px solid var(--line); }
-.rank-item:last-child { border-bottom: none; }
-
-.rank-pos {
-  flex: 0 0 auto;
-  width: 30px; height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  font-size: .78rem;
-  font-weight: 700;
-  color: var(--ink-dim);
-  font-variant-numeric: tabular-nums;
-}
-.rank-item:nth-child(1) .rank-pos { background: linear-gradient(160deg, #f0b445, #d18f22); border-color: #d18f22; color: #fff; }
-.rank-item:nth-child(2) .rank-pos { background: linear-gradient(160deg, #cfcbc4, #ada79e); border-color: #ada79e; color: #fff; }
-.rank-item:nth-child(3) .rank-pos { background: linear-gradient(160deg, #d09763, #b0703c); border-color: #b0703c; color: #fff; }
-
-.rank-info { flex: 1; min-width: 0; }
-.rank-name {
-  font-size: .96rem;
-  font-weight: 500;
-  color: var(--ink);
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rank-glass { font-size: .73rem; color: var(--ink-dim); }
 
 .rank-qty {
   flex: 0 0 auto;
@@ -651,15 +560,6 @@ ol.recipe-list li::before {
 }
 
 .tools-bar { display: flex; flex-wrap: wrap; gap: .55rem; justify-content: center; margin-top: 2.4rem; }
-.tools-note {
-  text-align: center;
-  color: var(--ink-dim);
-  font-size: .79rem;
-  line-height: 1.6;
-  max-width: 40rem;
-  margin: 1rem auto 0;
-}
-
 /* ---------------- Copos ---------------- */
 .glass-card {
   height: 100%;
@@ -718,17 +618,7 @@ ol.recipe-list li::before {
 }
 .modal-hero .drink-art { height: 100%; width: auto; }
 .modal-hero .drink-photo { max-height: 100%; max-width: 100%; width: auto; height: auto; }
-.modal-kicker {
-  color: var(--brand-deep);
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  margin-bottom: .5rem;
-}
 .modal-title { font-size: 2.05rem; line-height: 1.08; margin-bottom: .55rem; }
-.modal-desc { color: var(--ink-soft); font-size: .93rem; line-height: 1.6; margin-bottom: 1.1rem; }
-.modal-meta { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: center; }
 .modal-footer {
   border-top: 1px solid var(--line);
   padding: 1.1rem 1.9rem 1.5rem;
@@ -947,53 +837,6 @@ ol.recipe-list li::before {
   .preparo-qtd small { display: inline; margin-left: .35rem; }
 }
 
-/* ---------------- Avaliações ---------------- */
-.card-nota { font-size: .76rem; font-weight: 600; color: var(--brand); white-space: nowrap; }
-.card-nota:empty { display: none; }
-.card-nota small { font-weight: 500; color: var(--ink-dim); }
-.back-foot .btn-back[data-action="avaliar"] { color: var(--brand); }
-
-.convite-avaliar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .6rem 1rem;
-  margin: 0 0 1rem;
-  padding: .8rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--line-2);
-  border-left: 3px solid var(--brand-bright);
-  border-radius: 14px;
-  box-shadow: var(--shadow-sm);
-}
-.convite-avaliar p { margin: 0; font-size: .92rem; color: var(--ink); }
-.convite-acoes { display: flex; gap: .5rem; }
-
-.rate-stars { display: flex; justify-content: center; gap: .25rem; margin: .8rem 0 .2rem; }
-.rate-stars button {
-  border: 0;
-  background: none;
-  padding: .1rem .2rem;
-  font-size: 2.3rem;
-  line-height: 1;
-  color: var(--line-2);
-  cursor: pointer;
-  transition: transform .12s ease, color .12s ease;
-}
-.rate-stars button.is-on { color: var(--brand-bright); }
-.rate-stars button:hover { transform: scale(1.12); }
-.rate-stars button:focus-visible { outline: 2px solid var(--brand-bright); outline-offset: 2px; border-radius: 6px; }
-.rate-nota-texto { font-size: .85rem; color: var(--ink-dim); min-height: 1.3em; margin: 0 0 .9rem; }
-.rate-comentario { font-size: .9rem; border-color: var(--line-2); resize: vertical; }
-.rate-comentario:focus { border-color: var(--brand-bright); box-shadow: 0 0 0 .2rem var(--brand-tint); }
-
-.comentario-list { list-style: none; padding: 0; margin: 0; max-height: 440px; overflow-y: auto; }
-.comentario { padding: .65rem 0 .65rem .8rem; border-bottom: 1px solid var(--line); border-left: 3px solid var(--card-accent); }
-.comentario:last-child { border-bottom: none; }
-.comentario-texto { margin: 0 0 .2rem; font-size: .9rem; color: var(--ink); }
-.comentario-meta { font-size: .74rem; color: var(--ink-dim); }
-
 /* ---------------- View transitions ---------------- */
 .view { animation: fadeUp .36s ease both; }
 @keyframes fadeUp {
@@ -1005,7 +848,6 @@ ol.recipe-list li::before {
 @media (max-width: 991.98px) {
   .bar-nav .navbar-collapse { padding-block: .6rem; }
   .bar-nav .nav-link { padding-inline: .6rem; }
-  .chart-wrap { height: 360px; }
 }
 
 @media (max-width: 575.98px) {
@@ -1021,7 +863,6 @@ ol.recipe-list li::before {
      estica os irmãos e faz a página inteira rolar na horizontal */
   .filter-chips { min-width: 0; justify-content: flex-start; flex-wrap: wrap; }
   .chip { flex: 0 0 auto; font-size: .78rem; padding: .4rem .8rem; }
-  .chart-wrap { height: 480px; }
   .modal-footer { flex-direction: column-reverse; }
   .modal-footer .btn { width: 100%; }
 }
