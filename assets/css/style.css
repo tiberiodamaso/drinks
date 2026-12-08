@@ -309,17 +309,8 @@ h1, h2, h3 {
    traseira em vários navegadores móveis. */
 .glass-chip { transition: opacity .2s ease; }
 .flip-card.is-flipped .glass-chip {
-  position: absolute;
-  top: .7rem; left: .7rem;
-  background: linear-gradient(180deg, var(--brand-bright), var(--brand));
-  color: #fff;
-  border-radius: 999px;
-  padding: .26rem .62rem;
-  font-size: .69rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  box-shadow: var(--shadow-sm);
-  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .card-front-body {
